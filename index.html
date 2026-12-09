@@ -126,7 +126,7 @@ document.getElementById("check").onclick = () => {
   if (!localStorage.getItem(doneKey)) {
     localStorage.setItem(doneKey, "1");
     if (window.goatcounter && window.goatcounter.count) {
-      window.goatcounter.count({ path: "puzzle-complete", event: true });
+      window.goatcounter.count({ path: "rq-complete-" + P.id, event: true });
     }
   }
   document.getElementById("check").hidden = true;
