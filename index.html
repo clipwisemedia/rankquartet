@@ -29,7 +29,7 @@
   .result { margin-top:18px; font-size:16px; }
   .score { font-size:30px; font-weight:bold; }
   .source { font-size:12px; opacity:.7; margin-top:10px; }
-  .pro { margin-top:28px; padding:14px; background:#fff; border:1px dashed var(--ink); font-size:14px; }
+  .source a { color:inherit; }
   .hl { background:var(--ink); color:#fff; padding:0 4px; }
 </style>
 <script data-goatcounter="https://rankquartet.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
@@ -43,10 +43,6 @@
   <button id="check" disabled>Lock it in</button>
   <button id="reset" class="ghost">Start over</button>
   <div class="result" id="result" hidden></div>
-  <div class="pro">
-    <strong>RankQuartet Pro</strong> (coming soon): the full archive, unlimited packs, and a new themed pack every week.
-    <div id="waitlist"></div>
-  </div>
 </main>
 <script>
 // Launch rotation (CEO Sprint 17 / launch calendar, Dec 8): 13 -> 12 -> 19 ->
@@ -57,25 +53,25 @@
 const PUZZLES = [
   { id: 13, q: "Which bridge has the longest main span?", hint: "Tap them in order, longest first.",
     items: [["Verrazzano-Narrows Bridge","4,260 ft"],["Golden Gate Bridge","4,200 ft"],["Mackinac Bridge","3,800 ft"],["Brooklyn Bridge","1,595.5 ft"]],
-    source: "Sources: NYC DOT / Mackinac Bridge Authority / Golden Gate Bridge District / MTA." },
+    source: 'Sources: <a href="https://www.nyc.gov/html/dot/html/infrastructure/brooklyn-bridge.shtml" target="_blank" rel="noopener">NYC DOT</a> / <a href="https://www.mackinacbridge.org/about-the-bridge/" target="_blank" rel="noopener">Mackinac Bridge Authority</a> / <a href="https://www.goldengate.org/bridge/history-research/statistics-data/design-construction-stats/" target="_blank" rel="noopener">Golden Gate Bridge District</a> / <a href="https://www.mta.info/document/105531#page=2" target="_blank" rel="noopener">MTA</a>.'  },
   { id: 12, q: "Which Apollo crew stayed on the Moon longest?", hint: "Tap them in order, longest first.",
     items: [["Apollo 17","74:59:40"],["Apollo 15","66:54:53"],["Apollo 12","31:31:12"],["Apollo 11","21:36:21"]],
-    source: "Source: NASA Apollo Lunar Surface Activity. Times are h:mm:ss, landing to liftoff." },
+    source: 'Source: <a href="https://www.nasa.gov/wp-content/uploads/static/history/SP-4214/app5.html" target="_blank" rel="noopener">NASA Apollo Lunar Surface Activity</a>. Times are h:mm:ss, landing to liftoff.'  },
   { id: 19, q: "Which of these four states joined the U.S. first?", hint: "Tap them in order, earliest first.", order: "asc",
     items: [["New Mexico","Jan 6, 1912"],["Arizona","Feb 14, 1912"],["Alaska","Jan 3, 1959"],["Hawaii","Aug 21, 1959"]],
-    source: "Source: U.S. Senate, state admission dates." },
+    source: 'Source: <a href="https://www.govinfo.gov/content/pkg/SMAN-117/html/SMAN-117-pg751.htm" target="_blank" rel="noopener">U.S. Senate, state admission dates</a>.'  },
   { id: 17, q: "Which of these U.S. states has the most land?", hint: "Tap them in order, largest first.",
     items: [["Alaska","570,641 sq mi"],["Texas","261,232 sq mi"],["California","155,779 sq mi"],["Montana","145,546 sq mi"]],
-    source: "Source: U.S. Census Bureau, 2010 state area measurements." },
+    source: 'Source: <a href="https://www.census.gov/geographies/reference-files/2010/geo/state-area.html" target="_blank" rel="noopener">U.S. Census Bureau, 2010 state area measurements</a>.'  },
   { id: 20, q: "Which of these became a U.S. national park first?", hint: "Tap them in order, earliest first.", order: "asc",
     items: [["Yellowstone","1872"],["Yosemite","1890"],["Grand Canyon","1919"],["Grand Teton","1929"]],
-    source: "Source: National Park Service, park anniversaries." },
+    source: 'Source: <a href="https://www.nps.gov/subjects/npscelebrates/park-anniversaries.htm" target="_blank" rel="noopener">National Park Service, park anniversaries</a>.'  },
   { id: 16, q: "Which of these Great Lakes is deepest?", hint: "Tap them in order, deepest first.",
     items: [["Lake Superior","1,332 ft"],["Lake Michigan","925 ft"],["Lake Huron","750 ft"],["Lake Erie","210 ft"]],
-    source: "Source: U.S. EPA Great Lakes atlas." },
+    source: 'Source: <a href="https://www.epa.gov/system/files/documents/2025-03/p1004icu.pdf#page=8" target="_blank" rel="noopener">U.S. EPA Great Lakes atlas</a>.'  },
   { id: 10, q: "Which planet takes the longest to spin once?", hint: "Tap them in order, longest first.",
     items: [["Venus","243 Earth days"],["Mercury","58.6 Earth days"],["Mars","1.03 Earth days"],["Earth","1 Earth day"]],
-    source: "Source: NASA Planetary Fact Sheet (rotation periods)." }
+    source: 'Source: <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/index.html" target="_blank" rel="noopener">NASA Planetary Fact Sheet</a> (rotation periods).'  }
 ];
 // Day number counted at midnight America/New_York, not midnight UTC.
 function easternDayNumber(d) {
