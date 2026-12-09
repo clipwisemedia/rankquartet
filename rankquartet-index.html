@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RankQuartet: one daily ranking puzzle</title>
+<style>
+  :root { --ink:#14213d; --paper:#f4f6f8; --grid:#dfe5ec; --accent:#14213d; --ok:#2e7d32; --bad:#c62828; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: Georgia, "Times New Roman", serif; color:var(--ink);
+         background: var(--paper) repeating-linear-gradient(0deg, transparent 0 23px, var(--grid) 23px 24px),
+                     repeating-linear-gradient(90deg, transparent 0 23px, var(--grid) 23px 24px); min-height:100vh; }
+  main { max-width:420px; margin:0 auto; padding:24px 16px 48px; }
+  .kicker { font-size:11px; letter-spacing:.18em; text-transform:uppercase; opacity:.7; }
+  h1 { font-size:26px; line-height:1.2; margin:8px 0 4px; }
+  .sub { font-size:15px; opacity:.8; margin-bottom:18px; }
+  .item { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--ink);
+          padding:14px; margin:8px 0; cursor:pointer; font-size:18px; user-select:none; }
+  .item .slot { width:28px; height:28px; border:1px solid var(--ink); display:flex; align-items:center;
+                justify-content:center; font-weight:bold; flex:none; }
+  .item.picked .slot { background:var(--ink); color:#fff; }
+  .item .val { margin-left:auto; font-size:14px; opacity:.85; }
+  .item.right { border-color:var(--ok); border-width:2px; }
+  .item.wrong { border-color:var(--bad); border-width:2px; }
+  button { font-family:inherit; font-size:16px; padding:12px 16px; border:1px solid var(--ink);
+           background:var(--ink); color:#fff; cursor:pointer; width:100%; margin-top:12px; }
+  button.ghost { background:#fff; color:var(--ink); }
+  button:disabled { opacity:.4; cursor:default; }
+  .result { margin-top:18px; font-size:16px; }
+  .score { font-size:30px; font-weight:bold; }
+  .source { font-size:12px; opacity:.7; margin-top:10px; }
+  .pro { margin-top:28px; padding:14px; background:#fff; border:1px dashed var(--ink); font-size:14px; }
+  .hl { background:var(--ink); color:#fff; padding:0 4px; }
+</style>
+<script data-goatcounter="https://rankquartet.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<main>
+  <div class="kicker">RankQuartet · the math behind everything</div>
+  <h1 id="q"></h1>
+  <div class="sub" id="hint">Tap them in order, biggest first.</div>
+  <div id="list"></div>
+  <button id="check" disabled>Lock it in</button>
+  <button id="reset" class="ghost">Start over</button>
+  <div class="result" id="result" hidden></div>
+  <div class="pro">
+    <strong>RankQuartet Pro</strong> (coming soon): the full archive, unlimited packs, and a new themed pack every week.
+    <div id="waitlist"></div>
+  </div>
+</main>
+<script>
+// Launch rotation (CEO Sprint 17 / launch calendar, Dec 8): 13 -> 12 -> 19 ->
+// 17 -> 20 -> 16 -> 10, starting Dec 9, 2026, advancing at midnight
+// America/New_York. Items are stored in the correct order (index 0 = first);
+// the second element is the exact reveal display, units included.
+// Sources are from the cleared FINAL docs and the RankQuartet puzzles doc.
+const PUZZLES = [
+  { id: 13, q: "Which bridge has the longest main span?", hint: "Tap them in order, longest first.",
+    items: [["Verrazzano-Narrows Bridge","4,260 ft"],["Golden Gate Bridge","4,200 ft"],["Mackinac Bridge","3,800 ft"],["Brooklyn Bridge","1,595.5 ft"]],
+    source: "Sources: NYC DOT / Mackinac Bridge Authority / Golden Gate Bridge District / MTA." },
+  { id: 12, q: "Which Apollo crew stayed on the Moon longest?", hint: "Tap them in order, longest first.",
+    items: [["Apollo 17","74:59:40"],["Apollo 15","66:54:53"],["Apollo 12","31:31:12"],["Apollo 11","21:36:21"]],
+    source: "Source: NASA Apollo Lunar Surface Activity. Times are h:mm:ss, landing to liftoff." },
+  { id: 19, q: "Which of these four states joined the U.S. first?", hint: "Tap them in order, earliest first.", order: "asc",
+    items: [["New Mexico","Jan 6, 1912"],["Arizona","Feb 14, 1912"],["Alaska","Jan 3, 1959"],["Hawaii","Aug 21, 1959"]],
+    source: "Source: U.S. Senate, state admission dates." },
+  { id: 17, q: "Which of these U.S. states has the most land?", hint: "Tap them in order, largest first.",
+    items: [["Alaska","570,641 sq mi"],["Texas","261,232 sq mi"],["California","155,779 sq mi"],["Montana","145,546 sq mi"]],
+    source: "Source: U.S. Census Bureau, 2010 state area measurements." },
+  { id: 20, q: "Which of these became a U.S. national park first?", hint: "Tap them in order, earliest first.", order: "asc",
+    items: [["Yellowstone","1872"],["Yosemite","1890"],["Grand Canyon","1919"],["Grand Teton","1929"]],
+    source: "Source: National Park Service, park anniversaries." },
+  { id: 16, q: "Which of these Great Lakes is deepest?", hint: "Tap them in order, deepest first.",
+    items: [["Lake Superior","1,332 ft"],["Lake Michigan","925 ft"],["Lake Huron","750 ft"],["Lake Erie","210 ft"]],
+    source: "Source: U.S. EPA Great Lakes atlas." },
+  { id: 10, q: "Which planet takes the longest to spin once?", hint: "Tap them in order, longest first.",
+    items: [["Venus","243 Earth days"],["Mercury","58.6 Earth days"],["Mars","1.03 Earth days"],["Earth","1 Earth day"]],
+    source: "Source: NASA Planetary Fact Sheet (rotation periods)." }
+];
+// Day number counted at midnight America/New_York, not midnight UTC.
+function easternDayNumber(d) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York",
+    year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d);
+  const y = +parts.find(p => p.type === "year").value;
+  const m = +parts.find(p => p.type === "month").value;
+  const dd = +parts.find(p => p.type === "day").value;
+  return Math.floor(Date.UTC(y, m - 1, dd) / 86400000);
+}
+const START = Math.floor(Date.UTC(2026, 11, 9) / 86400000); // Dec 9, 2026 = rotation day 0 (puzzle 13)
+const day = easternDayNumber(new Date());
+const P = PUZZLES[(((day - START) % PUZZLES.length) + PUZZLES.length) % PUZZLES.length];
+document.querySelector(".kicker").textContent += " · Puzzle " + P.id;
+document.getElementById("q").textContent = P.q;
+document.getElementById("hint").textContent = P.hint;
+const shuffled = P.items.map((x,i)=>({name:x[0], val:x[1], i})).sort((a,b)=>((a.i*7+day)%5)-((b.i*7+day)%5));
+let picks = [];
+const list = document.getElementById("list");
+function render(reveal) {
+  list.innerHTML = "";
+  shuffled.forEach(it => {
+    const d = document.createElement("div");
+    const pos = picks.indexOf(it.i);
+    d.className = "item" + (pos >= 0 ? " picked" : "");
+    if (reveal) {
+      const truePos = [...P.items.keys()].indexOf(it.i);
+      d.className += pos === truePos ? " right" : " wrong";
+    }
+    d.innerHTML = '<span class="slot">' + (pos >= 0 ? pos + 1 : "") + '</span><span>' + it.name + '</span>' +
+      (reveal ? '<span class="val">' + it.val + '</span>' : "");
+    if (!reveal) d.onclick = () => {
+      if (pos >= 0) picks.splice(pos, 1); else if (picks.length < 4) picks.push(it.i);
+      render(false);
+      document.getElementById("check").disabled = picks.length !== 4;
+    };
+    list.appendChild(d);
+  });
+}
+render(false);
+document.getElementById("reset").onclick = () => { picks = []; render(false); document.getElementById("check").disabled = true; };
+document.getElementById("check").onclick = () => {
+  // A tab left open across midnight Eastern must not log yesterday's puzzle
+  // as today's: if the day has rolled over since load, reload instead.
+  if (easternDayNumber(new Date()) !== day) { location.reload(); return; }
+  // items are stored in the correct order (index 0 = first)
+  const right = picks.filter((p, k) => p === k).length;
+  render(true);
+  // Completion event: one per browser per daily puzzle (Dot's design, Dec 8).
+  // Visits stay the denominator; this event counts plays.
+  const doneKey = "rankquartet-completed-" + day;
+  if (!localStorage.getItem(doneKey)) {
+    localStorage.setItem(doneKey, "1");
+    if (window.goatcounter && window.goatcounter.count) {
+      window.goatcounter.count({ path: "puzzle-complete", event: true });
+    }
+  }
+  document.getElementById("check").hidden = true;
+  document.getElementById("reset").hidden = true;
+  const key = "rankquartet-streak";
+  const s = JSON.parse(localStorage.getItem(key) || '{"last":-1,"n":0}');
+  if (s.last !== day) { s.n = (s.last === day - 1 && right === 4) ? s.n + 1 : (right === 4 ? 1 : 0); s.last = day; localStorage.setItem(key, JSON.stringify(s)); }
+  const squares = picks.map((p,k)=> p===k ? "🟩" : "🟥").join("");
+  const r = document.getElementById("result");
+  r.hidden = false;
+  r.innerHTML = '<div class="score">' + right + '/4</div>' +
+    '<div>' + (right === 4 ? 'Perfect. <span class="hl">Streak ' + s.n + '</span>' : 'New puzzle tomorrow.') + '</div>' +
+    '<div class="source">' + P.source + '</div>' +
+    '<button id="share">Share my result</button>';
+  document.getElementById("share").onclick = () => {
+    const text = "RankQuartet " + squares + " " + right + "/4";
+    if (navigator.share) navigator.share({ text }); else navigator.clipboard.writeText(text);
+  };
+};
+</script>
+</body>
+</html>
